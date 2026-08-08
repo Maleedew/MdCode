@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>mdcode — AI Coding Assistant for the Terminal</title>
+<meta name="description" content="mdcode is an AI-powered CLI coding assistant. Write code, fix bugs, and build projects without leaving your terminal.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        mono: ['"JetBrains Mono"', 'monospace'],
+        sans: ['Inter', 'system-ui', 'sans-serif'],
+      }
+    }
+  }
+}
+</script>
+
+<style>
+:root {
+  --bg:       #09090F;
+  --surface:  #0F0F1A;
+  --card:     #131321;
+  --card-h:   #171726;
+  --border:   #1E1E2D;
+  --border-b: #272738;
+  --accent:   #7C6FFF;
+  --accent-d: rgba(124,111,255,0.12);
+  --accent-g: rgba(124,111,255,0.35);
+  --green:    #35D49E;
+  --amber:    #F5BF4F;
+  --t1:       #EEEDF8;
+  --t2:       #9997AB;
+  --t3:       #565568;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--t1);
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* ── HERO GRADIENT ── */
+.hero-wrap {
+  background:
+    radial-gradient(ellipse 90% 60% at 50% -10%, rgba(124,111,255,0.13) 0%, transparent 65%),
+    radial-gradient(ellipse 50% 40% at 85% 110%, rgba(53,212,158,0.06) 0%, transparent 60%);
+}
+
+/* ── NAV ── */
+.nav {
+  position: sticky; top: 0; z-index: 50;
+  backdrop-filter: blur(14px);
+  background: rgba(9,9,15,0.88);
+  border-bottom: 1px solid var(--border);
+}
+.nav-inner {
+  max-width: 1080px; margin: 0 auto;
+  padding: 0 24px;
+  height: 60px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.logo {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700; font-size: 18px; color: var(--t1);
+  display: flex; align-items: center; gap: 2px;
+  text-decoration: none;
+}
+.logo-gt { color: var(--accent); }
+.nav-link {
+  color: var(--t3); font-size: 14px; text-decoration: none;
+  padding: 6px 14px; border-radius: 6px;
+  transition: color 0.18s;
+}
+.nav-link:hover { color: var(--t1); }
+.npm-badge {
+  font-family: 'JetBrains Mono', monospace; font-size: 13px;
+  color: var(--green); text-decoration: none;
+  background: rgba(53,212,158,0.08);
+  border: 1px solid rgba(53,212,158,0.2);
+  padding: 5px 13px; border-radius: 6px;
+  transition: background 0.18s;
+}
+.npm-badge:hover { background: rgba(53,212,158,0.14); }
+
+/* ── BADGE ── */
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--accent-d); border: 1px solid rgba(124,111,255,0.28);
+  color: #A89BFF; font-size: 12px; font-family: 'JetBrains Mono', monospace;
+  padding: 4px 12px; border-radius: 100px; line-height: 1;
+}
+.badge-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--green);
+  animation: pulse-dot 2.4s ease-in-out infinite;
+}
+@keyframes pulse-dot {
+  0%,100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.85); }
+}
+.badge-soon {
+  background: rgba(245,191,79,0.1); border-color: rgba(245,191,79,0.25); color: var(--amber);
+}
+
+/* ── BUTTONS ── */
+.btn-primary {
+  background: var(--accent); color: #fff;
+  padding: 12px 26px; border-radius: 8px;
+  font-weight: 500; font-size: 15px;
+  display: inline-flex; align-items: center; gap: 8px;
+  text-decoration: none; border: none; cursor: pointer;
+  transition: background 0.18s, box-shadow 0.18s, transform 0.18s;
+}
+.btn-primary:hover {
+  background: #6B5EF5;
+  box-shadow: 0 0 28px var(--accent-g);
+  transform: translateY(-1px);
+}
+.btn-ghost {
+  background: transparent; color: var(--t2);
+  padding: 12px 22px; border-radius: 8px;
+  font-weight: 500; font-size: 15px;
+  border: 1px solid var(--border);
+  display: inline-flex; align-items: center; gap: 8px;
+  text-decoration: none; cursor: pointer;
+  transition: color 0.18s, border-color 0.18s, background 0.18s;
+}
+.btn-ghost:hover { color: var(--t1); border-color: var(--border-b); background: var(--card); }
+
+/* ── INSTALL CMD ── */
+.install-cmd {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 8px; padding: 13px 16px;
+  font-family: 'JetBrains Mono', monospace; font-size: 13.5px;
+  color: var(--green);
+  display: flex; align-items: center; gap: 12px;
+  cursor: pointer;
+  transition: border-color 0.18s, background 0.18s;
+  user-select: all;
+}
+.install-cmd:hover { border-color: var(--border-b); background: var(--card-h); }
+.install-dim { color: var(--t3); user-select: none; }
+.copy-label {
+  margin-left: auto; font-size: 11px;
+  color: var(--t3); user-select: none; flex-shrink: 0;
+  font-family: 'JetBrains Mono', monospace; letter-spacing: 0.04em;
+}
+
+/* ── TERMINAL ── */
+.terminal {
+  background: #08080F;
+  border: 1px solid var(--border);
+  border-radius: 12px; overflow: hidden;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px; line-height: 1.65;
+  box-shadow: 0 24px 64px rgba(0,0,0,0.55);
+  position: relative;
+}
+.term-bar {
+  background: #0D0D17;
+  border-bottom: 1px solid var(--border);
+  padding: 11px 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+.td { width: 12px; height: 12px; border-radius: 50%; }
+.term-title { color: var(--t3); font-size: 11.5px; margin-left: 10px; }
+.term-body { padding: 20px 22px; min-height: 340px; }
+.term-line { min-height: 1.65em; }
+
+.tc-prompt  { color: var(--accent); }
+.tc-dim     { color: var(--t3); }
+.tc-green   { color: var(--green); }
+.tc-amber   { color: var(--amber); }
+.tc-blue    { color: #79B8FF; }
+.tc-white   { color: var(--t1); }
+.tc-purple  { color: #B8AAFF; }
+.tc-muted   { color: #47465A; }
+
+.cursor {
+  display: inline-block; width: 7px; height: 14px;
+  background: var(--accent); vertical-align: middle;
+  margin-left: 2px;
+  animation: blink 1s step-end infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+/* ── SECTION LABEL ── */
+.sec-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; letter-spacing: 0.16em;
+  text-transform: uppercase; color: var(--accent); font-weight: 500;
+  display: block; margin-bottom: 16px;
+}
+.sec-h {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 34px; font-weight: 700; line-height: 1.15;
+  margin-bottom: 14px;
+}
+.sec-sub { color: var(--t2); font-size: 17px; line-height: 1.6; }
+
+/* ── DIVIDER ── */
+.div-line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border), transparent);
+  max-width: 1080px; margin: 0 auto;
+}
+
+/* ── FEATURE CARD ── */
+.f-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 12px; padding: 28px;
+  transition: border-color 0.22s, background 0.22s, transform 0.22s;
+}
+.f-card:hover {
+  border-color: var(--border-b); background: var(--card-h);
+  transform: translateY(-3px);
+}
+.f-icon {
+  width: 44px; height: 44px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; margin-bottom: 18px;
+}
+.f-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 15px; font-weight: 700;
+  margin-bottom: 10px; color: var(--t1);
+}
+.f-desc { font-size: 14px; color: var(--t2); line-height: 1.7; }
+
+/* ── STEP ── */
+.step-num {
+  width: 36px; height: 36px; flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--accent-d); border: 1px solid rgba(124,111,255,0.3);
+  color: var(--accent); font-family: 'JetBrains Mono', monospace;
+  font-weight: 700; font-size: 14px;
+  display: flex; align-items: center; justify-content: center;
+}
+.step-connector {
+  width: 1px; height: 24px; margin-left: 18px;
+  background: linear-gradient(180deg, var(--border), transparent);
+}
+.code-block {
+  background: #08080F; border: 1px solid var(--border);
+  border-radius: 7px; padding: 13px 16px;
+  font-family: 'JetBrains Mono', monospace; font-size: 13px;
+  color: var(--green); overflow-x: auto;
+}
+.info-box {
+  background: rgba(124,111,255,0.06);
+  border: 1px solid rgba(124,111,255,0.15);
+  border-radius: 8px; padding: 14px 16px; margin-top: 12px;
+}
+
+/* ── PRICING ── */
+.p-card-free {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 16px; padding: 40px;
+}
+.p-card-pro {
+  background: linear-gradient(140deg, var(--card) 0%, #141428 100%);
+  border: 1px solid rgba(124,111,255,0.32);
+  border-radius: 16px; padding: 40px; position: relative; overflow: hidden;
+}
+.p-card-pro::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(124,111,255,0.55), transparent);
+}
+.p-price {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 44px; font-weight: 700; color: var(--t1);
+}
+.p-sep { height: 1px; background: var(--border); margin: 28px 0; }
+.p-sep-pro { height: 1px; background: rgba(124,111,255,0.15); margin: 28px 0; }
+.p-list { display: flex; flex-direction: column; gap: 14px; margin-bottom: 36px; }
+.p-item { display: flex; gap: 12px; align-items: flex-start; }
+.p-check { font-size: 13px; margin-top: 1px; flex-shrink: 0; }
+.p-text { font-size: 14px; color: var(--t2); line-height: 1.5; }
+
+/* ── FOOTER ── */
+.footer-inner {
+  max-width: 1080px; margin: 0 auto; padding: 44px 24px;
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 20px;
+  border-top: 1px solid var(--border);
+}
+
+/* ── FADE-UP ANIMATION ── */
+.fu { opacity: 0; transform: translateY(22px); transition: opacity 0.6s ease, transform 0.6s ease; }
+.fu.in { opacity: 1; transform: translateY(0); }
+
+/* ── RESPONSIVE ── */
+.hero-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
+.features-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.pricing-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.step-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cmd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+@media (max-width: 900px) {
+  .features-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 720px) {
+  .hero-grid { grid-template-columns: 1fr; }
+  .terminal { display: none; }
+  .features-grid { grid-template-columns: 1fr; }
+  .pricing-grid { grid-template-columns: 1fr; }
+  .step-two-col { grid-template-columns: 1fr; }
+  .cmd-grid { grid-template-columns: 1fr; }
+  .sec-h { font-size: 26px; }
+  h1.hero-h { font-size: 38px !important; }
+  nav .nav-link { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fu { opacity: 1; transform: none; }
+  .cursor { animation: none; }
+  .badge-dot { animation: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-inner">
+    <a href="#" class="logo"><span class="logo-gt">&gt;</span>&nbsp;mdcode</a>
+    <div style="display:flex;align-items:center;gap:4px;">
+      <a href="#features" class="nav-link">Features</a>
+      <a href="#setup" class="nav-link">Setup</a>
+      <a href="#pricing" class="nav-link">Pricing</a>
+      <a href="https://npmjs.com/package/@maleesha_dewshan/mdcode" target="_blank" class="npm-badge" style="margin-left:8px;">npm ↗</a>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="hero-wrap">
+  <div style="max-width:1080px;margin:0 auto;padding:96px 24px 80px;">
+    <div class="hero-grid">
+
+      <!-- LEFT -->
+      <div>
+        <div class="badge" style="margin-bottom:30px;">
+          <span class="badge-dot"></span>
+          Free &amp; Open Source
+        </div>
+
+        <h1 class="hero-h" style="font-family:'JetBrains Mono',monospace;font-size:50px;font-weight:700;line-height:1.1;letter-spacing:-0.02em;margin-bottom:22px;">
+          Code smarter<br>
+          <span style="color:var(--accent);">from your terminal</span>
+        </h1>
+
+        <p style="font-size:17px;line-height:1.75;color:var(--t2);margin-bottom:40px;max-width:420px;">
+          mdcode is an AI coding assistant that lives in your terminal. Write code, fix bugs, build full projects — without ever leaving the command line.
+        </p>
+
+        <!-- INSTALL -->
+        <div style="margin-bottom:30px;">
+          <p style="font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--t3);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:8px;">Install</p>
+          <div class="install-cmd" id="icmd" onclick="copyInstall()">
+            <span class="install-dim">$</span>
+            <span id="icmd-text">npm install -g @maleesha_dewshan/mdcode</span>
+            <span class="copy-label" id="copy-lbl">copy</span>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <a href="#setup" class="btn-primary">Get started →</a>
+          <a href="#features" class="btn-ghost">See features</a>
+        </div>
+      </div>
+
+      <!-- TERMINAL -->
+      <div class="terminal">
+        <div class="term-bar">
+          <div class="td" style="background:#F87171;"></div>
+          <div class="td" style="background:var(--amber);"></div>
+          <div class="td" style="background:var(--green);"></div>
+          <span class="term-title">cmd.exe — mdcode</span>
+        </div>
+        <div class="term-body">
+          <div id="tc"></div>
+          <span class="cursor" id="cur"></span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="div-line"></div>
+
+<!-- FEATURES -->
+<section id="features" style="padding:88px 24px;">
+  <div style="max-width:1080px;margin:0 auto;">
+    <div style="text-align:center;margin-bottom:60px;">
+      <span class="sec-label">Features</span>
+      <h2 class="sec-h">Everything a developer needs</h2>
+      <p class="sec-sub" style="max-width:480px;margin:0 auto;">Two modes, persistent memory, and expert full-stack knowledge built in from day one.</p>
+    </div>
+
+    <div class="features-grid">
+
+      <div class="f-card fu">
+        <div class="f-icon" style="background:rgba(124,111,255,0.1);">🤖</div>
+        <div class="f-title">Agent Mode</div>
+        <p class="f-desc">Tell mdcode what to build. It reads your project, writes files, runs commands, and explains every step. Autonomous from start to finish.</p>
+      </div>
+
+      <div class="f-card fu" style="transition-delay:.06s;">
+        <div class="f-icon" style="background:rgba(53,212,158,0.1);">💬</div>
+        <div class="f-title">Chat Mode</div>
+        <p class="f-desc">Discuss architecture, debug errors, get code reviews — all in a streaming conversation that understands your project context.</p>
+      </div>
+
+      <div class="f-card fu" style="transition-delay:.12s;">
+        <div class="f-icon" style="background:rgba(121,184,255,0.1);">🧠</div>
+        <div class="f-title">Project Memory</div>
+        <p class="f-desc">Each project keeps its own memory file. mdcode remembers your stack, patterns, and decisions across sessions — automatically updated.</p>
+      </div>
+
+      <div class="f-card fu" style="transition-delay:.18s;">
+        <div class="f-icon" style="background:rgba(245,191,79,0.1);">🔌</div>
+        <div class="f-title">Bring Your Own Key</div>
+        <p class="f-desc">Connect mdcode to any AI provider with your own API key. Switch providers any time with one command. No lock-in, ever.</p>
+      </div>
+
+      <div class="f-card fu" style="transition-delay:.24s;">
+        <div class="f-icon" style="background:rgba(248,113,113,0.1);">🔐</div>
+        <div class="f-title">Always Ask First</div>
+        <p class="f-desc">mdcode asks your approval before writing any file or running any command. You stay in full control at every single step.</p>
+      </div>
+
+      <div class="f-card fu" style="transition-delay:.30s;">
+        <div class="f-icon" style="background:rgba(167,139,250,0.1);">⚡</div>
+        <div class="f-title">Full Stack Skills</div>
+        <p class="f-desc">Expert knowledge in React, Next.js, Vue, Node.js, Python, databases, Docker, and deployment — ready the moment you open a project.</p>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<div class="div-line"></div>
+
+<!-- SETUP -->
+<section id="setup" style="padding:88px 24px;">
+  <div style="max-width:780px;margin:0 auto;">
+    <div style="text-align:center;margin-bottom:60px;">
+      <span class="sec-label">Setup Guide</span>
+      <h2 class="sec-h">Running in under 2 minutes</h2>
+      <p class="sec-sub">Node.js 18+ is the only requirement.</p>
+    </div>
+
+    <!-- Step 1 -->
+    <div style="display:flex;gap:20px;align-items:flex-start;" class="fu">
+      <div class="step-num">1</div>
+      <div style="flex:1;padding-top:4px;">
+        <h3 style="font-size:16px;font-weight:600;margin-bottom:8px;">Install mdcode globally</h3>
+        <p style="font-size:14px;color:var(--t2);margin-bottom:13px;line-height:1.65;">Run this once. After install, the <code style="font-family:'JetBrains Mono';color:var(--accent);font-size:13px;">mdcode</code> command is available system-wide.</p>
+        <div class="code-block">npm install -g @maleesha_dewshan/mdcode</div>
+      </div>
+    </div>
+
+    <div class="step-connector"></div>
+
+    <!-- Step 2 -->
+    <div style="display:flex;gap:20px;align-items:flex-start;" class="fu">
+      <div class="step-num">2</div>
+      <div style="flex:1;padding-top:4px;">
+        <h3 style="font-size:16px;font-weight:600;margin-bottom:8px;">Set up your AI provider</h3>
+        <p style="font-size:14px;color:var(--t2);margin-bottom:13px;line-height:1.65;">Run the setup command once. Choose your AI provider, paste your API key, and pick a model. Free providers are available — no credit card needed to start.</p>
+        <div class="code-block">mdcode model</div>
+        <div class="info-box">
+          <p style="font-size:12px;font-family:'JetBrains Mono';color:#A89BFF;margin-bottom:8px;">Interactive setup walks you through:</p>
+          <p style="font-size:13px;color:var(--t2);line-height:1.8;margin:0;">→ Select your preferred provider<br>→ Paste your API key<br>→ Choose a model (free options listed first)</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="step-connector"></div>
+
+    <!-- Step 3 -->
+    <div style="display:flex;gap:20px;align-items:flex-start;" class="fu">
+      <div class="step-num">3</div>
+      <div style="flex:1;padding-top:4px;">
+        <h3 style="font-size:16px;font-weight:600;margin-bottom:8px;">Open your project</h3>
+        <p style="font-size:14px;color:var(--t2);margin-bottom:13px;line-height:1.65;">Navigate to any project folder. mdcode reads the folder structure and loads its memory file if one exists.</p>
+        <div class="code-block">cd my-project</div>
+      </div>
+    </div>
+
+    <div class="step-connector"></div>
+
+    <!-- Step 4 -->
+    <div style="display:flex;gap:20px;align-items:flex-start;" class="fu">
+      <div class="step-num">4</div>
+      <div style="flex:1;padding-top:4px;">
+        <h3 style="font-size:16px;font-weight:600;margin-bottom:8px;">Start coding</h3>
+        <p style="font-size:14px;color:var(--t2);margin-bottom:13px;line-height:1.65;">Run <code style="font-family:'JetBrains Mono';color:var(--accent);font-size:13px;">mdcode</code> for Agent Mode or <code style="font-family:'JetBrains Mono';color:var(--accent);font-size:13px;">mdcode chat</code> for Chat Mode. Describe your task in plain language.</p>
+
+        <div class="cmd-grid">
+          <div>
+            <p style="font-size:11px;font-family:'JetBrains Mono';color:var(--t3);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:8px;">Agent mode</p>
+            <div class="code-block">mdcode</div>
+          </div>
+          <div>
+            <p style="font-size:11px;font-family:'JetBrains Mono';color:var(--t3);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:8px;">Chat mode</p>
+            <div class="code-block">mdcode chat</div>
+          </div>
+        </div>
+
+        <!-- In-session commands -->
+        <div style="margin-top:18px;background:#08080F;border:1px solid var(--border);border-radius:8px;padding:18px;">
+          <p style="font-size:11px;font-family:'JetBrains Mono';color:var(--t3);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:14px;">In-session commands</p>
+          <div style="display:flex;flex-direction:column;gap:11px;">
+            <div style="display:flex;gap:16px;align-items:baseline;">
+              <code style="font-family:'JetBrains Mono';color:var(--accent);font-size:13px;min-width:88px;">/memory</code>
+              <span style="font-size:13px;color:var(--t2);">View saved project memory</span>
+            </div>
+            <div style="display:flex;gap:16px;align-items:baseline;">
+              <code style="font-family:'JetBrains Mono';color:var(--accent);font-size:13px;min-width:88px;">/clear</code>
+              <span style="font-size:13px;color:var(--t2);">Clear project memory</span>
+            </div>
+            <div style="display:flex;gap:16px;align-items:baseline;">
+              <code style="font-family:'JetBrains Mono';color:var(--accent);font-size:13px;min-width:88px;">exit</code>
+              <span style="font-size:13px;color:var(--t2);">End the session</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<div class="div-line"></div>
+
+<!-- PRICING -->
+<section id="pricing" style="padding:88px 24px;">
+  <div style="max-width:860px;margin:0 auto;">
+    <div style="text-align:center;margin-bottom:60px;">
+      <span class="sec-label">Pricing</span>
+      <h2 class="sec-h">Simple, honest pricing</h2>
+      <p class="sec-sub">mdcode is free — you only pay for your own AI usage.</p>
+    </div>
+
+    <div class="pricing-grid">
+
+      <!-- FREE -->
+      <div class="p-card-free fu">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <h3 style="font-family:'JetBrains Mono';font-size:18px;font-weight:700;">Free</h3>
+          <span class="badge" style="font-size:11px;padding:3px 10px;">Current</span>
+        </div>
+        <div class="p-sep"></div>
+        <div style="margin-bottom:28px;">
+          <span class="p-price">$0</span>
+          <span style="color:var(--t3);margin-left:4px;font-size:14px;">/forever</span>
+        </div>
+        <ul class="p-list">
+          <li class="p-item"><span class="p-check" style="color:var(--green);">✓</span><span class="p-text">Agent Mode &amp; Chat Mode</span></li>
+          <li class="p-item"><span class="p-check" style="color:var(--green);">✓</span><span class="p-text">Per-project persistent memory</span></li>
+          <li class="p-item"><span class="p-check" style="color:var(--green);">✓</span><span class="p-text">Full stack coding expertise</span></li>
+          <li class="p-item"><span class="p-check" style="color:var(--green);">✓</span><span class="p-text">Bring your own API key</span></li>
+          <li class="p-item"><span class="p-check" style="color:var(--green);">✓</span><span class="p-text">Multiple provider support</span></li>
+          <li class="p-item"><span class="p-check" style="color:var(--green);">✓</span><span class="p-text">Open source, MIT licensed</span></li>
+        </ul>
+        <a href="https://npmjs.com/package/@maleesha_dewshan/mdcode" target="_blank" class="btn-ghost" style="width:100%;justify-content:center;">Install now</a>
+      </div>
+
+      <!-- PRO -->
+      <div class="p-card-pro fu" style="transition-delay:.1s;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <h3 style="font-family:'JetBrains Mono';font-size:18px;font-weight:700;color:#A89BFF;">Pro</h3>
+          <span class="badge badge-soon" style="font-size:11px;padding:3px 10px;">Coming soon</span>
+        </div>
+        <div class="p-sep-pro"></div>
+        <div style="margin-bottom:28px;">
+          <span class="p-price" style="color:#A89BFF;">—</span>
+          <span style="color:var(--t3);margin-left:4px;font-size:14px;">/month</span>
+        </div>
+        <ul class="p-list">
+          <li class="p-item"><span class="p-check" style="color:var(--accent);">✦</span><span class="p-text">Everything in Free</span></li>
+          <li class="p-item"><span class="p-check" style="color:var(--accent);">✦</span><span class="p-text">Cloud memory sync across devices</span></li>
+          <li class="p-item"><span class="p-check" style="color:var(--accent);">✦</span><span class="p-text">Team collaboration &amp; shared memory</span></li>
+          <li class="p-item"><span class="p-check" style="color:var(--accent);">✦</span><span class="p-text">Extended context &amp; longer sessions</span></li>
+          <li class="p-item"><span class="p-check" style="color:var(--accent);">✦</span><span class="p-text">Advanced project analytics</span></li>
+          <li class="p-item"><span class="p-check" style="color:var(--accent);">✦</span><span class="p-text">Priority support</span></li>
+        </ul>
+        <button class="btn-primary" style="width:100%;justify-content:center;opacity:0.5;cursor:not-allowed;" disabled>Notify me when ready</button>
+        <p style="font-size:12px;color:var(--t3);text-align:center;margin-top:12px;font-family:'JetBrains Mono';">In active development</p>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<div class="div-line"></div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-inner">
+    <div>
+      <a href="#" class="logo" style="margin-bottom:8px;display:inline-flex;"><span class="logo-gt">&gt;</span>&nbsp;mdcode</a>
+      <p style="font-size:13px;color:var(--t3);margin-top:6px;">
+        Designed &amp; developed by <span style="color:var(--t2);">Maleesha Dewshan</span>
+      </p>
+      <p style="font-size:12px;color:var(--t3);margin-top:4px;">
+        All rights reserved. &copy; 2026 Maleesha Dewshan
+      </p>
+    </div>
+    <div style="display:flex;align-items:center;gap:20px;">
+      <a href="https://npmjs.com/package/@maleesha_dewshan/mdcode" target="_blank"
+         style="font-size:13px;color:var(--t3);text-decoration:none;font-family:'JetBrains Mono';transition:color .18s;"
+         onmouseover="this.style.color='var(--t2)'" onmouseout="this.style.color='var(--t3)'">
+        npm ↗
+      </a>
+      <span style="color:var(--border-b);">|</span>
+      <a href="#setup"
+         style="font-size:13px;color:var(--t3);text-decoration:none;font-family:'JetBrains Mono';transition:color .18s;"
+         onmouseover="this.style.color='var(--t2)'" onmouseout="this.style.color='var(--t3)'">
+        Setup guide
+      </a>
+    </div>
+  </div>
+</footer>
+
+<script>
+// ── Terminal animation ───────────────────────────────────────────────────────
+
+const LINES = [
+  { s: '$ ', sc: 'tc-dim', t: 'npm install -g @maleesha_dewshan/mdcode', c: 'tc-white', d: 55 },
+  { t: '', d: 0 },
+  { s: '', t: '✓ added 3 packages in 1.9s', c: 'tc-green', d: 20, p: 200 },
+  { t: '', d: 0 },
+  { s: '$ ', sc: 'tc-dim', t: 'cd my-project', c: 'tc-white', d: 70, p: 300 },
+  { s: '$ ', sc: 'tc-dim', t: 'mdcode', c: 'tc-white', d: 90, p: 550 },
+  { t: '', d: 0 },
+  { t: '╔══════════════════════════════════╗', c: 'tc-blue', d: 12 },
+  { t: '║   mdcode v1.1  —  Agent Mode     ║', c: 'tc-blue', d: 12 },
+  { t: '╚══════════════════════════════════╝', c: 'tc-blue', d: 12 },
+  { t: '📁 C:\\Users\\you\\my-project', c: 'tc-muted', d: 18 },
+  { t: '🧠 Project memory loaded', c: 'tc-green', d: 18, p: 200 },
+  { t: '', d: 0 },
+  { s: 'You › ', sc: 'tc-prompt', t: 'create a REST API for user auth', c: 'tc-white', d: 48, p: 450 },
+  { t: '', d: 0 },
+  { t: '🤔 Thinking…', c: 'tc-dim', d: 18, p: 620 },
+  { t: '', d: 0 },
+  { t: '  🔧 write_file — src/routes/auth.js', c: 'tc-purple', d: 22 },
+  { t: '     ✅ Written: src/routes/auth.js', c: 'tc-dim', d: 14 },
+  { t: '  🔧 write_file — src/middleware/jwt.js', c: 'tc-purple', d: 22 },
+  { t: '     ✅ Written: src/middleware/jwt.js', c: 'tc-dim', d: 14 },
+  { t: '  🔧 run_command — npm install jsonwebtoken', c: 'tc-purple', d: 22 },
+  { t: '     ✅ Done', c: 'tc-dim', d: 14 },
+  { t: '', d: 0 },
+  { s: 'mdcode › ', sc: 'tc-green', t: 'Done! JWT auth with login, register &', c: 'tc-white', d: 18 },
+  { t: '  refresh token endpoints. Run: npm start', c: 'tc-white', d: 18, p: 2800 },
+];
+
+const tc = document.getElementById('tc');
+const cur = document.getElementById('cur');
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function typeLine(line) {
+  const div = document.createElement('div');
+  div.className = 'term-line';
+  tc.appendChild(div);
+
+  if (line.s) {
+    const sp = document.createElement('span');
+    sp.className = line.sc || '';
+    sp.textContent = line.s;
+    div.appendChild(sp);
+  }
+
+  if (!line.t) return;
+
+  const span = document.createElement('span');
+  span.className = line.c || '';
+  div.appendChild(span);
+
+  for (let i = 0; i < line.t.length; i++) {
+    span.textContent += line.t[i];
+    if (line.d > 0) await sleep(line.d + (Math.random() * 10 - 5));
+  }
+
+  if (line.p) await sleep(line.p);
+}
+
+async function runTerm() {
+  await sleep(600);
+  for (const line of LINES) {
+    await typeLine(line);
+    await sleep(40);
+    // keep terminal from getting too long – cap at 26 lines
+    if (tc.children.length > 26) {
+      tc.removeChild(tc.firstChild);
+    }
+  }
+  await sleep(2600);
+  tc.innerHTML = '';
+  runTerm();
+}
+
+runTerm();
+
+// ── Copy install command ─────────────────────────────────────────────────────
+
+function copyInstall() {
+  const text = 'npm install -g @maleesha_dewshan/mdcode';
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(showCopied);
+  } else {
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy');
+    document.body.removeChild(ta);
+    showCopied();
+  }
+}
+
+function showCopied() {
+  const lbl = document.getElementById('copy-lbl');
+  lbl.textContent = 'copied!';
+  lbl.style.color = 'var(--green)';
+  setTimeout(() => { lbl.textContent = 'copy'; lbl.style.color = 'var(--t3)'; }, 2200);
+}
+
+// ── Scroll fade-in ───────────────────────────────────────────────────────────
+
+const obs = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('in'); });
+}, { threshold: 0.12 });
+
+document.querySelectorAll('.fu').forEach(el => obs.observe(el));
+</script>
+
+</body>
+</html>
